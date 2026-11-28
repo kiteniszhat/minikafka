@@ -7,7 +7,6 @@
 
 namespace minikafka::protocol {
 
-// --- Message / Record <-> JSON ---
 
 void to_json(Json& json, const Message& message)
 {
@@ -36,7 +35,6 @@ void from_json(const Json& json, Record& record)
     record.message = json.get<Message>();
 }
 
-// --- Requests ---
 
 Json make_create_topic_request(const std::string& topic)
 {
@@ -61,7 +59,6 @@ Json make_list_topics_request()
     return {{"type", "list_topics"}};
 }
 
-// --- Responses ---
 
 Json make_ok_response(Json fields)
 {
@@ -79,7 +76,6 @@ bool is_ok(const Json& response)
     return response.is_object() && response.value("status", "") == "ok";
 }
 
-// --- Field access ---
 
 std::string get_string(const Json& json, const std::string& field)
 {
@@ -99,11 +95,9 @@ std::uint64_t get_uint(const Json& json, const std::string& field)
     return it->get<std::uint64_t>();
 }
 
-// --- Line framing ---
 
 std::string serialize(const Json& json)
 {
-    // Invalid UTF-8 is replaced instead of throwing, so any input can be stored.
     return json.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
@@ -138,9 +132,9 @@ std::optional<std::string> read_line(boost::asio::ip::tcp::socket& socket,
     std::string line;
     std::getline(stream, line);
     if (!line.empty() && line.back() == '\r') {
-        line.pop_back();  // tolerate CRLF line endings (e.g. from telnet)
+        line.pop_back();
     }
     return line;
 }
 
-}  // namespace minikafka::protocol
+}

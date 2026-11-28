@@ -45,3 +45,12 @@ minikafka_enable_warnings(minikafka_protocol)
 add_library(minikafka_storage STATIC src/storage/Log.cpp)
 target_link_libraries(minikafka_storage PUBLIC minikafka_protocol)
 minikafka_enable_warnings(minikafka_storage)
+
+# --- Executables ------------------------------------------------------------
+
+add_executable(minikafka-broker
+    src/broker/main.cpp
+    src/broker/Server.cpp
+    src/broker/TopicManager.cpp)
+target_link_libraries(minikafka-broker PRIVATE minikafka_storage Boost::program_options)
+minikafka_enable_warnings(minikafka-broker)

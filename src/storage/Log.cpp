@@ -10,7 +10,6 @@ namespace minikafka::storage {
 
 namespace {
 
-// Number of complete lines ('\n'-terminated) in the file; 0 if it does not exist.
 std::uint64_t count_lines(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -29,7 +28,7 @@ protocol::Message parse_message(const std::string& line, const std::filesystem::
     }
 }
 
-}  // namespace
+}
 
 Log::Log(std::filesystem::path path)
     : path_(std::move(path)),
@@ -71,4 +70,4 @@ std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_me
     return records;
 }
 
-}  // namespace minikafka::storage
+}
