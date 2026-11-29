@@ -16,17 +16,17 @@ public:
 
     bool create_topic(const std::string& name);
 
-    [[nodiscard]] storage::Log& get(const std::string& name);
-    [[nodiscard]] const storage::Log& get(const std::string& name) const;
+    storage::Log& get(const std::string& name);
+    const storage::Log& get(const std::string& name) const;
 
-    [[nodiscard]] std::vector<std::string> list_topics() const;
+    std::vector<std::string> list_topics() const;
 
-    [[nodiscard]] const std::filesystem::path& data_dir() const noexcept { return data_dir_; }
+    const std::filesystem::path& data_dir() const noexcept { return data_dir_; }
 
-    [[nodiscard]] static bool is_valid_name(std::string_view name);
+    static bool is_valid_name(std::string_view name);
 
 private:
-    [[nodiscard]] std::filesystem::path path_for(const std::string& name) const;
+    std::filesystem::path path_for(const std::string& name) const;
     void load_existing_topics();
 
     std::filesystem::path data_dir_;

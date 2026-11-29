@@ -18,8 +18,8 @@ public:
 
     void run();
 
-    [[nodiscard]] std::uint16_t port() const;
-    [[nodiscard]] const TopicManager& topics() const noexcept { return topics_; }
+    std::uint16_t port() const;
+    const TopicManager& topics() const noexcept { return topics_; }
 
 private:
     void serve_client(boost::asio::ip::tcp::socket& socket);
