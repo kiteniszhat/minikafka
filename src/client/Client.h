@@ -29,7 +29,8 @@ public:
 
     void create_topic(const std::string& topic);
     std::uint64_t produce(const std::string& topic, const protocol::Message& message);
-    FetchResult fetch(const std::string& topic, std::uint64_t offset, std::uint64_t max_messages);
+    FetchResult fetch(const std::string& topic, std::uint64_t offset, std::uint64_t max_messages,
+                      protocol::Timestamp since);
     std::vector<std::string> list_topics();
 
 private:

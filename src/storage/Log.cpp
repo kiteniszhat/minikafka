@@ -1,6 +1,7 @@
 #include "storage/Log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iterator>
 #include <stdexcept>
 #include <string>
@@ -17,11 +18,13 @@ std::uint64_t count_lines(const std::filesystem::path& path)
         std::count(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), '\n'));
 }
 
-protocol::Message parse_message(const std::string& line, const std::filesystem::path& path,
-                                std::uint64_t offset)
+protocol::Record parse_record(const std::string& line, const std::filesystem::path& path,
+                              std::uint64_t offset)
 {
     try {
-        return protocol::parse(line).get<protocol::Message>();
+        protocol::Json json = protocol::parse(line);
+        json["offset"] = offset;  // the offset is the line number, it is not stored
+        return json.get<protocol::Record>();
     } catch (const std::exception& e) {
         throw std::runtime_error("corrupted message at offset " + std::to_string(offset) +
                                  " in " + path.string() + ": " + e.what());
@@ -42,7 +45,10 @@ Log::Log(std::filesystem::path path)
 
 std::uint64_t Log::append(const protocol::Message& message)
 {
-    out_ << protocol::serialize(protocol::Json(message)) << '\n';
+    const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    protocol::Json json = protocol::Record{size_, now, message};
+    json.erase("offset");  // the offset is the line number, it is not stored
+    out_ << protocol::serialize(json) << '\n';
     out_.flush();  // make the message visible to readers and persistent
     if (!out_) {
         throw std::runtime_error("cannot write to log file " + path_.string());
@@ -50,7 +56,8 @@ std::uint64_t Log::append(const protocol::Message& message)
     return size_++;
 }
 
-std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_messages) const
+std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_messages,
+                                        protocol::Timestamp since) const
 {
     std::vector<protocol::Record> records;
     std::ifstream in(path_, std::ios::binary);
@@ -64,7 +71,10 @@ std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_me
             throw std::runtime_error("log file " + path_.string() + " is shorter than expected");
         }
         if (offset >= from) {
-            records.push_back({offset, parse_message(line, path_, offset)});
+            protocol::Record record = parse_record(line, path_, offset);
+            if (record.timestamp >= since) {
+                records.push_back(std::move(record));
+            }
         }
     }
     return records;

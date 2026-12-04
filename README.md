@@ -13,7 +13,7 @@ What it does:
 
 ## Dependencies
 
-- C++20 compiler (GCC 11+ or Clang 14+)
+- C++20 compiler whose standard library has `std::format` and `<chrono>` time zones (GCC 14+)
 - CMake 3.20 or newer
 - Boost 1.74 or newer (Asio, program_options)
 - nlohmann/json 3.11.3 is downloaded automatically by CMake
@@ -22,8 +22,10 @@ Ubuntu / Debian:
 
 ```sh
 sudo apt update
-sudo apt install build-essential cmake libboost-dev libboost-program-options-dev
+sudo apt install build-essential g++-14 cmake libboost-dev libboost-program-options-dev
 ```
+
+If your default `g++` is older than 14 (e.g. Ubuntu 24.04), add `-DCMAKE_CXX_COMPILER=g++-14` to the first `cmake` command below.
 
 ## Build
 
@@ -63,16 +65,19 @@ produced 1 message(s) to topic 'orders' (offsets 2-2)
 
 Without a pipe, `produce` reads lines typed in the terminal until `Ctrl+D`.
 
-Consume messages, either all of them or starting at a given offset:
+Consume messages, either all of them, starting at a given offset, or only recent ones. Every message shows the local time at which the broker stored it:
 
 ```text
 $ ./build/minikafka-client consume --topic orders
-offset=0 key=user1 value=first
-offset=1 key=user1 value=second
-offset=2 key=null value=third
+offset=0 time=2026-12-05T14:30:05.123 key=user1 value=first
+offset=1 time=2026-12-05T14:30:05.125 key=user1 value=second
+offset=2 time=2026-12-05T14:35:12.480 key=null value=third
 
 $ ./build/minikafka-client consume --topic orders --from 1 --max 1
-offset=1 key=user1 value=second
+offset=1 time=2026-12-05T14:30:05.125 key=user1 value=second
+
+$ ./build/minikafka-client consume --topic orders --since 300
+offset=2 time=2026-12-05T14:35:12.480 key=null value=third
 
 $ ./build/minikafka-client topics
 orders
@@ -85,9 +90,9 @@ $ ./build/minikafka-broker --port 9092 --data-dir ./data
 minikafka broker listening on port 9092, data directory: /home/user/minikafka/data, topics: 1
 
 $ ./build/minikafka-client consume --topic orders
-offset=0 key=user1 value=first
-offset=1 key=user1 value=second
-offset=2 key=null value=third
+offset=0 time=2026-12-05T14:30:05.123 key=user1 value=first
+offset=1 time=2026-12-05T14:30:05.125 key=user1 value=second
+offset=2 time=2026-12-05T14:35:12.480 key=null value=third
 ```
 
 ### Client commands
@@ -96,7 +101,7 @@ offset=2 key=null value=third
 |---|---|
 | `create-topic --topic T` | create a new, empty topic |
 | `produce --topic T [--key K]` | send messages from stdin, one per line, all with key `K` (or no key) |
-| `consume --topic T [--from N] [--max M]` | print messages starting at offset `N` (default 0), at most `M` (default all) |
+| `consume --topic T [--from N] [--max M] [--since S]` | print messages starting at offset `N` (default 0), at most `M` (default all); with `--since`, only those stored in the last `S` seconds |
 | `topics` | list all topics |
 
 `--host` (default `127.0.0.1`) and `--port` (default `9092`) select the broker.
@@ -138,7 +143,7 @@ Exit codes: `0` success, `1` runtime error (broker unreachable, topic does not e
 | Module | Files | Responsibility |
 |---|---|---|
 | protocol | `src/protocol/Messages.{h,cpp}` | `Message` / `Record` types, one struct per request type (`Request` = `std::variant` of them), building responses, JSON conversion, reading and writing one JSON line on a socket |
-| storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max)` returns records |
+| storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max, since)` returns records |
 | broker | `src/broker/TopicManager.{h,cpp}` | owns all `Log`s, maps topic names to files, validates names, loads existing topics on start |
 | broker | `src/broker/Server.{h,cpp}`, `main.cpp` | synchronous TCP server; `std::visit` calls the `dispatch()` overload for each request type |
 | client | `src/client/Client.{h,cpp}`, `main.cpp` | connection to the broker and the command line interface |
@@ -150,12 +155,13 @@ The broker serves **one client at a time**. It accepts a connection, answers its
 Every topic is one file `<data-dir>/<topic>.log`. Each line is one message as JSON:
 
 ```text
-{"key":"user1","value":"first"}
-{"key":"user1","value":"second"}
-{"key":null,"value":"third"}
+{"key":"user1","timestamp":1796477405123,"value":"first"}
+{"key":"user1","timestamp":1796477405125,"value":"second"}
+{"key":null,"timestamp":1796477712480,"value":"third"}
 ```
 
 - The **offset** of a message is its line number, counting from 0.
+- The **timestamp** is the time at which the broker appended the message, in milliseconds since 1970-01-01 UTC (a `std::chrono::system_clock` time point). Lines written before timestamps were added have no `timestamp` and count as time 0.
 - New messages are only appended at the end. Existing lines are never changed.
 - On start the broker counts the lines of every file to find the next offset.
 - After every message the file is flushed, so stopping the broker with `Ctrl+C` does not lose acknowledged messages.
@@ -170,7 +176,7 @@ The client and the broker exchange JSON objects, **one object per line** (termin
 |---|---|
 | `{"type":"create_topic","topic":"orders"}` | `{"status":"ok"}` |
 | `{"type":"produce","topic":"orders","key":"user1","value":"first"}` | `{"status":"ok","offset":0}` |
-| `{"type":"fetch","topic":"orders","offset":0,"max":10}` | `{"status":"ok","records":[{"offset":0,"key":"user1","value":"first"}],"end_offset":3}` |
+| `{"type":"fetch","topic":"orders","offset":0,"max":10,"since":0}` | `{"status":"ok","records":[{"offset":0,"timestamp":1796477405123,"key":"user1","value":"first"}],"end_offset":3}` |
 | `{"type":"list_topics"}` | `{"status":"ok","topics":["orders"]}` |
 
 Error example:
@@ -184,6 +190,7 @@ Details:
 
 - In `produce` the `key` may be missing or `null`.
 - `end_offset` is the number of messages in the topic, which is also the offset of the next message.
+- In `fetch` the `since` field is optional (milliseconds since 1970, default 0). Only records with `timestamp >= since` are returned. The client computes it as "now minus `--since` seconds".
 - One `fetch` returns at most 1000 records. The client keeps fetching until it has `--max` messages or reaches the end of the topic.
 
 Because the protocol is plain text, it can be tried by hand, e.g. with `nc localhost 9092`.
@@ -201,7 +208,6 @@ Because the protocol is plain text, it can be tried by hand, e.g. with `nc local
 These features will be added in later versions:
 
 - **Tests** written with GoogleTest.
-- **Timestamps** for messages using `std::chrono`, and a new `consume --since` option to read messages starting at a given time.
 - **`Offset` type** with the three-way comparison operator `<=>`, instead of a plain `std::uint64_t`.
 - **Concurrent connections**: each client connection is handled in its own `std::jthread`, so the broker can serve more than one client at a time.
 

@@ -4,6 +4,7 @@
 #include <boost/asio/streambuf.hpp>
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 namespace minikafka::protocol {
 
 using Json = nlohmann::json;
+using Timestamp = std::chrono::time_point<std::chrono::system_clock, std::chrono::milliseconds>;
 
 class ProtocolError : public std::runtime_error {
 public:
@@ -26,6 +28,7 @@ struct Message {
 
 struct Record {
     std::uint64_t offset = 0;
+    Timestamp timestamp{};
     Message message;
 };
 
@@ -42,6 +45,7 @@ struct FetchRequest {
     std::string topic;
     std::uint64_t offset = 0;
     std::uint64_t max = 0;
+    Timestamp since{};
 };
 
 struct ListTopicsRequest {};

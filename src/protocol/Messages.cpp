@@ -7,6 +7,15 @@
 
 namespace minikafka::protocol {
 
+namespace {
+
+// Milliseconds since 1970; a missing field counts as 0.
+Timestamp get_timestamp(const Json& json, const std::string& field)
+{
+    return Timestamp{std::chrono::milliseconds{json.value(field, std::int64_t{0})}};
+}
+
+}
 
 void to_json(Json& json, const Message& message)
 {
@@ -27,11 +36,13 @@ void to_json(Json& json, const Record& record)
 {
     json = record.message;
     json["offset"] = record.offset;
+    json["timestamp"] = record.timestamp.time_since_epoch().count();
 }
 
 void from_json(const Json& json, Record& record)
 {
     record.offset = get_uint(json, "offset");
+    record.timestamp = get_timestamp(json, "timestamp");
     record.message = json.get<Message>();
 }
 
@@ -51,7 +62,7 @@ void to_json(Json& json, const ProduceRequest& request)
 void to_json(Json& json, const FetchRequest& request)
 {
     json = {{"type", "fetch"}, {"topic", request.topic}, {"offset", request.offset},
-            {"max", request.max}};
+            {"max", request.max}, {"since", request.since.time_since_epoch().count()}};
 }
 
 void to_json(Json& json, const ListTopicsRequest&)
@@ -70,7 +81,7 @@ Request parse_request(const Json& json)
     }
     if (type == "fetch") {
         return FetchRequest{get_string(json, "topic"), get_uint(json, "offset"),
-                            get_uint(json, "max")};
+                            get_uint(json, "max"), get_timestamp(json, "since")};
     }
     if (type == "list_topics") {
         return ListTopicsRequest{};

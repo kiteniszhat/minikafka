@@ -3,8 +3,10 @@
 #include <boost/program_options.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -26,6 +28,7 @@ struct ClientOptions {
     std::optional<std::string> key;
     std::uint64_t from = 0;
     std::optional<std::uint64_t> max;
+    minikafka::protocol::Timestamp since{};
 };
 
 po::options_description make_options_description()
@@ -38,7 +41,8 @@ po::options_description make_options_description()
         ("topic,t", po::value<std::string>(), "topic name")
         ("key,k", po::value<std::string>(), "message key (produce only)")
         ("from,f", po::value<long long>(), "first offset to read, default 0 (consume only)")
-        ("max,m", po::value<long long>(), "max messages to read, default all (consume only)");
+        ("max,m", po::value<long long>(), "max messages to read, default all (consume only)")
+        ("since,s", po::value<long long>(), "only messages from the last S seconds (consume only)");
     return options;
 }
 
@@ -52,6 +56,7 @@ void print_help(const po::options_description& options)
                  "  produce --topic T [--key K]             send messages read from stdin,\n"
                  "                                          one message per line\n"
                  "  consume --topic T [--from N] [--max M]  print messages starting at offset N\n"
+                 "          [--since S]                     (only those from the last S seconds)\n"
                  "  topics                                  list all topics\n\n"
               << options
               << "\nExamples:\n"
@@ -106,6 +111,7 @@ ClientOptions to_client_options(const po::variables_map& vm)
     check_option_allowed(vm, "key", "produce", options.command);
     check_option_allowed(vm, "from", "consume", options.command);
     check_option_allowed(vm, "max", "consume", options.command);
+    check_option_allowed(vm, "since", "consume", options.command);
 
     if (options.command == "topics") {
         if (vm.contains("topic")) {
@@ -126,6 +132,11 @@ ClientOptions to_client_options(const po::variables_map& vm)
     }
     if (vm.contains("max")) {
         options.max = to_count(vm["max"].as<long long>(), 1, "max");
+    }
+    if (vm.contains("since")) {
+        const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+        options.since =
+            now - std::chrono::seconds{to_count(vm["since"].as<long long>(), 0, "since")};
     }
     return options;
 }
@@ -185,7 +196,9 @@ void run_produce(minikafka::client::Client& client, const ClientOptions& options
 
 void print_record(const minikafka::protocol::Record& record)
 {
-    std::cout << "offset=" << record.offset << " key=" << record.message.key.value_or("null")
+    const std::chrono::zoned_time time{std::chrono::current_zone(), record.timestamp};
+    std::cout << "offset=" << record.offset << std::format(" time={:%Y-%m-%dT%H:%M:%S}", time)
+              << " key=" << record.message.key.value_or("null")
               << " value=" << record.message.value << '\n';
 }
 
@@ -196,7 +209,7 @@ void run_consume(minikafka::client::Client& client, const ClientOptions& options
     std::uint64_t printed = 0;
     std::uint64_t end_offset = 0;
     while (remaining > 0) {
-        const auto result = client.fetch(options.topic, offset, remaining);
+        const auto result = client.fetch(options.topic, offset, remaining, options.since);
         end_offset = result.end_offset;
         std::for_each(result.records.begin(), result.records.end(), print_record);
         if (result.records.empty()) {

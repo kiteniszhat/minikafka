@@ -42,9 +42,9 @@ std::uint64_t Client::produce(const std::string& topic, const protocol::Message&
 }
 
 FetchResult Client::fetch(const std::string& topic, std::uint64_t offset,
-                          std::uint64_t max_messages)
+                          std::uint64_t max_messages, protocol::Timestamp since)
 {
-    const auto response = send_request(protocol::FetchRequest{topic, offset, max_messages});
+    const auto response = send_request(protocol::FetchRequest{topic, offset, max_messages, since});
     return {response.at("records").get<std::vector<protocol::Record>>(),
             protocol::get_uint(response, "end_offset")};
 }

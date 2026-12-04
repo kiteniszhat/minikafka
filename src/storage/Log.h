@@ -15,7 +15,8 @@ public:
 
     std::uint64_t append(const protocol::Message& message);
 
-    std::vector<protocol::Record> read(std::uint64_t from, std::uint64_t max_messages) const;
+    std::vector<protocol::Record> read(std::uint64_t from, std::uint64_t max_messages,
+                                       protocol::Timestamp since) const;
 
     std::uint64_t size() const noexcept { return size_; }
 

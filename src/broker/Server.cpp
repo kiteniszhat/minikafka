@@ -96,7 +96,8 @@ protocol::Json Server::dispatch(const protocol::ProduceRequest& request)
 protocol::Json Server::dispatch(const protocol::FetchRequest& request)
 {
     const storage::Log& log = topics_.get(request.topic);
-    const auto records = log.read(request.offset, std::min(request.max, kMaxFetchMessages));
+    const auto records =
+        log.read(request.offset, std::min(request.max, kMaxFetchMessages), request.since);
     return protocol::make_ok_response({{"records", records}, {"end_offset", log.size()}});
 }
 
