@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <variant>
 
 namespace minikafka::protocol {
 
@@ -28,15 +29,35 @@ struct Record {
     Message message;
 };
 
+struct CreateTopicRequest {
+    std::string topic;
+};
+
+struct ProduceRequest {
+    std::string topic;
+    Message message;
+};
+
+struct FetchRequest {
+    std::string topic;
+    std::uint64_t offset = 0;
+    std::uint64_t max = 0;
+};
+
+struct ListTopicsRequest {};
+
+using Request = std::variant<CreateTopicRequest, ProduceRequest, FetchRequest, ListTopicsRequest>;
+
 void to_json(Json& json, const Message& message);
 void from_json(const Json& json, Message& message);
 void to_json(Json& json, const Record& record);
 void from_json(const Json& json, Record& record);
 
-Json make_create_topic_request(const std::string& topic);
-Json make_produce_request(const std::string& topic, const Message& message);
-Json make_fetch_request(const std::string& topic, std::uint64_t offset, std::uint64_t max_messages);
-Json make_list_topics_request();
+void to_json(Json& json, const CreateTopicRequest& request);
+void to_json(Json& json, const ProduceRequest& request);
+void to_json(Json& json, const FetchRequest& request);
+void to_json(Json& json, const ListTopicsRequest& request);
+Request parse_request(const Json& json);
 
 Json make_ok_response(Json fields = Json::object());
 Json make_error_response(const std::string& error);

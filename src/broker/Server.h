@@ -26,7 +26,10 @@ private:
 
     protocol::Json handle_line(const std::string& line);
 
-    protocol::Json dispatch(const protocol::Json& request);
+    protocol::Json dispatch(const protocol::CreateTopicRequest& request);
+    protocol::Json dispatch(const protocol::ProduceRequest& request);
+    protocol::Json dispatch(const protocol::FetchRequest& request);
+    protocol::Json dispatch(const protocol::ListTopicsRequest& request);
 
     TopicManager topics_;
     boost::asio::io_context io_context_;

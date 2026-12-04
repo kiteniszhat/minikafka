@@ -36,27 +36,46 @@ void from_json(const Json& json, Record& record)
 }
 
 
-Json make_create_topic_request(const std::string& topic)
+void to_json(Json& json, const CreateTopicRequest& request)
 {
-    return {{"type", "create_topic"}, {"topic", topic}};
+    json = {{"type", "create_topic"}, {"topic", request.topic}};
 }
 
-Json make_produce_request(const std::string& topic, const Message& message)
+void to_json(Json& json, const ProduceRequest& request)
 {
-    Json request = message;
-    request["type"] = "produce";
-    request["topic"] = topic;
-    return request;
+    json = request.message;
+    json["type"] = "produce";
+    json["topic"] = request.topic;
 }
 
-Json make_fetch_request(const std::string& topic, std::uint64_t offset, std::uint64_t max_messages)
+void to_json(Json& json, const FetchRequest& request)
 {
-    return {{"type", "fetch"}, {"topic", topic}, {"offset", offset}, {"max", max_messages}};
+    json = {{"type", "fetch"}, {"topic", request.topic}, {"offset", request.offset},
+            {"max", request.max}};
 }
 
-Json make_list_topics_request()
+void to_json(Json& json, const ListTopicsRequest&)
 {
-    return {{"type", "list_topics"}};
+    json = {{"type", "list_topics"}};
+}
+
+Request parse_request(const Json& json)
+{
+    const std::string type = get_string(json, "type");
+    if (type == "create_topic") {
+        return CreateTopicRequest{get_string(json, "topic")};
+    }
+    if (type == "produce") {
+        return ProduceRequest{get_string(json, "topic"), json.get<Message>()};
+    }
+    if (type == "fetch") {
+        return FetchRequest{get_string(json, "topic"), get_uint(json, "offset"),
+                            get_uint(json, "max")};
+    }
+    if (type == "list_topics") {
+        return ListTopicsRequest{};
+    }
+    throw ProtocolError("unknown request type '" + type + "'");
 }
 
 

@@ -32,26 +32,26 @@ Client::Client(const std::string& host, std::uint16_t port)
 
 void Client::create_topic(const std::string& topic)
 {
-    send_request(protocol::make_create_topic_request(topic));
+    send_request(protocol::CreateTopicRequest{topic});
 }
 
 std::uint64_t Client::produce(const std::string& topic, const protocol::Message& message)
 {
-    const auto response = send_request(protocol::make_produce_request(topic, message));
+    const auto response = send_request(protocol::ProduceRequest{topic, message});
     return protocol::get_uint(response, "offset");
 }
 
 FetchResult Client::fetch(const std::string& topic, std::uint64_t offset,
                           std::uint64_t max_messages)
 {
-    const auto response = send_request(protocol::make_fetch_request(topic, offset, max_messages));
+    const auto response = send_request(protocol::FetchRequest{topic, offset, max_messages});
     return {response.at("records").get<std::vector<protocol::Record>>(),
             protocol::get_uint(response, "end_offset")};
 }
 
 std::vector<std::string> Client::list_topics()
 {
-    const auto response = send_request(protocol::make_list_topics_request());
+    const auto response = send_request(protocol::ListTopicsRequest{});
     return response.at("topics").get<std::vector<std::string>>();
 }
 

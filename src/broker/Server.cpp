@@ -72,38 +72,37 @@ void Server::serve_client(tcp::socket& socket)
 protocol::Json Server::handle_line(const std::string& line)
 {
     try {
-        return dispatch(protocol::parse(line));
+        const protocol::Request request = protocol::parse_request(protocol::parse(line));
+        return std::visit([this](const auto& r) { return dispatch(r); }, request);
     } catch (const std::exception& e) {
         return protocol::make_error_response(e.what());
     }
 }
 
-protocol::Json Server::dispatch(const protocol::Json& request)
+protocol::Json Server::dispatch(const protocol::CreateTopicRequest& request)
 {
-    const std::string type = protocol::get_string(request, "type");
+    if (!topics_.create_topic(request.topic)) {
+        return protocol::make_error_response("topic '" + request.topic + "' already exists");
+    }
+    return protocol::make_ok_response();
+}
 
-    if (type == "create_topic") {
-        const std::string topic = protocol::get_string(request, "topic");
-        if (!topics_.create_topic(topic)) {
-            return protocol::make_error_response("topic '" + topic + "' already exists");
-        }
-        return protocol::make_ok_response();
-    }
-    if (type == "produce") {
-        storage::Log& log = topics_.get(protocol::get_string(request, "topic"));
-        const std::uint64_t offset = log.append(request.get<protocol::Message>());
-        return protocol::make_ok_response({{"offset", offset}});
-    }
-    if (type == "fetch") {
-        const storage::Log& log = topics_.get(protocol::get_string(request, "topic"));
-        const std::uint64_t max = std::min(protocol::get_uint(request, "max"), kMaxFetchMessages);
-        const auto records = log.read(protocol::get_uint(request, "offset"), max);
-        return protocol::make_ok_response({{"records", records}, {"end_offset", log.size()}});
-    }
-    if (type == "list_topics") {
-        return protocol::make_ok_response({{"topics", topics_.list_topics()}});
-    }
-    return protocol::make_error_response("unknown request type '" + type + "'");
+protocol::Json Server::dispatch(const protocol::ProduceRequest& request)
+{
+    const std::uint64_t offset = topics_.get(request.topic).append(request.message);
+    return protocol::make_ok_response({{"offset", offset}});
+}
+
+protocol::Json Server::dispatch(const protocol::FetchRequest& request)
+{
+    const storage::Log& log = topics_.get(request.topic);
+    const auto records = log.read(request.offset, std::min(request.max, kMaxFetchMessages));
+    return protocol::make_ok_response({{"records", records}, {"end_offset", log.size()}});
+}
+
+protocol::Json Server::dispatch(const protocol::ListTopicsRequest&)
+{
+    return protocol::make_ok_response({{"topics", topics_.list_topics()}});
 }
 
 }
