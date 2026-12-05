@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <iostream>
+#include <mutex>
 #include <stdexcept>
+#include <syncstream>
 #include <utility>
 
 namespace minikafka::broker {
@@ -45,14 +47,20 @@ void Server::run()
     for (;;) {
         tcp::socket socket(io_context_);
         acceptor_.accept(socket);
-        const std::string peer = describe_peer(socket);
-        std::cout << "client connected: " << peer << std::endl;
-        try {
-            serve_client(socket);
-        } catch (const boost::system::system_error& e) {
-            std::cerr << "connection error (" << peer << "): " << e.code().message() << std::endl;
-        }
-        std::cout << "client disconnected: " << peer << std::endl;
+        std::erase_if(clients_, [](const Client& c) { return c.done.load(); });  // join finished ones
+        Client& client = clients_.emplace_back();
+        client.thread = std::jthread([this, &client, socket = std::move(socket)]() mutable {
+            const std::string peer = describe_peer(socket);
+            std::osyncstream(std::cout) << "client connected: " << peer << std::endl;
+            try {
+                serve_client(socket);
+            } catch (const boost::system::system_error& e) {
+                std::osyncstream(std::cerr) << "connection error (" << peer
+                                            << "): " << e.code().message() << std::endl;
+            }
+            std::osyncstream(std::cout) << "client disconnected: " << peer << std::endl;
+            client.done = true;
+        });
     }
 }
 
@@ -73,6 +81,7 @@ protocol::Json Server::handle_line(const std::string& line)
 {
     try {
         const protocol::Request request = protocol::parse_request(protocol::parse(line));
+        const std::scoped_lock lock(mutex_);
         return std::visit([this](const auto& r) { return dispatch(r); }, request);
     } catch (const std::exception& e) {
         return protocol::make_error_response(e.what());

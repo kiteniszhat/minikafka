@@ -6,9 +6,13 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <list>
+#include <mutex>
 #include <string>
+#include <thread>
 
 namespace minikafka::broker {
 
@@ -34,6 +38,14 @@ private:
     TopicManager topics_;
     boost::asio::io_context io_context_;
     boost::asio::ip::tcp::acceptor acceptor_;
+
+    struct Client {
+        std::atomic<bool> done = false;  // set by the client's thread as its last step
+        std::jthread thread;
+    };
+
+    std::mutex mutex_;           // one request at a time touches the topics
+    std::list<Client> clients_;  // last: joined before the rest is destroyed; list: never moves
 };
 
 }

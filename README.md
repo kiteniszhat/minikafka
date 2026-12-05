@@ -145,10 +145,10 @@ Exit codes: `0` success, `1` runtime error (broker unreachable, topic does not e
 | protocol | `src/protocol/Messages.{h,cpp}` | `Offset` (with `<=>`) / `Message` / `Record` types, one struct per request type (`Request` = `std::variant` of them), building responses, JSON conversion, reading and writing one JSON line on a socket |
 | storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max, since)` returns records |
 | broker | `src/broker/TopicManager.{h,cpp}` | owns all `Log`s, maps topic names to files, validates names, loads existing topics on start |
-| broker | `src/broker/Server.{h,cpp}`, `main.cpp` | synchronous TCP server; `std::visit` calls the `dispatch()` overload for each request type |
+| broker | `src/broker/Server.{h,cpp}`, `main.cpp` | synchronous TCP server, one `std::jthread` per connection; `std::visit` calls the `dispatch()` overload for each request type |
 | client | `src/client/Client.{h,cpp}`, `main.cpp` | connection to the broker and the command line interface |
 
-The broker serves **one client at a time**. It accepts a connection, answers its requests until the client disconnects, and only then accepts the next one. A second client waits until the first one is done. This is also true for an interactive `produce` waiting for input.
+The broker serves **many clients at once**: every accepted connection is handled in its own `std::jthread`. Requests are still processed one at a time, because a single mutex guards the topics while a request runs, so a log file is never written by two threads together. Waiting for the network (or for an interactive `produce` waiting for input) happens outside the lock, so it does not block other clients.
 
 ### File format
 
@@ -208,5 +208,4 @@ Because the protocol is plain text, it can be tried by hand, e.g. with `nc local
 These features will be added in later versions:
 
 - **Tests** written with GoogleTest.
-- **Concurrent connections**: each client connection is handled in its own `std::jthread`, so the broker can serve more than one client at a time.
 

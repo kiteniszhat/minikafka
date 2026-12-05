@@ -38,7 +38,7 @@ void print_help(const po::options_description& options)
     std::cout << "minikafka-broker - a very simplified Apache Kafka message broker.\n\n"
                  "Stores the messages of every topic in an append-only file\n"
                  "(<data-dir>/<topic>.log, one JSON message per line) and serves clients\n"
-                 "over TCP, one connection at a time. Data survives a restart.\n\n"
+                 "over TCP, each connection in its own thread. Data survives a restart.\n\n"
                  "Usage:\n"
                  "  minikafka-broker [--port PORT] [--data-dir DIR]\n\n"
               << options
