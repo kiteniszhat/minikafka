@@ -35,13 +35,13 @@ void from_json(const Json& json, Message& message)
 void to_json(Json& json, const Record& record)
 {
     json = record.message;
-    json["offset"] = record.offset;
+    json["offset"] = record.offset.value;
     json["timestamp"] = record.timestamp.time_since_epoch().count();
 }
 
 void from_json(const Json& json, Record& record)
 {
-    record.offset = get_uint(json, "offset");
+    record.offset = Offset{get_uint(json, "offset")};
     record.timestamp = get_timestamp(json, "timestamp");
     record.message = json.get<Message>();
 }
@@ -61,7 +61,7 @@ void to_json(Json& json, const ProduceRequest& request)
 
 void to_json(Json& json, const FetchRequest& request)
 {
-    json = {{"type", "fetch"}, {"topic", request.topic}, {"offset", request.offset},
+    json = {{"type", "fetch"}, {"topic", request.topic}, {"offset", request.offset.value},
             {"max", request.max}, {"since", request.since.time_since_epoch().count()}};
 }
 
@@ -80,7 +80,7 @@ Request parse_request(const Json& json)
         return ProduceRequest{get_string(json, "topic"), json.get<Message>()};
     }
     if (type == "fetch") {
-        return FetchRequest{get_string(json, "topic"), get_uint(json, "offset"),
+        return FetchRequest{get_string(json, "topic"), Offset{get_uint(json, "offset")},
                             get_uint(json, "max"), get_timestamp(json, "since")};
     }
     if (type == "list_topics") {

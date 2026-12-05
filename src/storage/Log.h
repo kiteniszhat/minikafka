@@ -13,9 +13,9 @@ class Log {
 public:
     explicit Log(std::filesystem::path path);
 
-    std::uint64_t append(const protocol::Message& message);
+    protocol::Offset append(const protocol::Message& message);
 
-    std::vector<protocol::Record> read(std::uint64_t from, std::uint64_t max_messages,
+    std::vector<protocol::Record> read(protocol::Offset from, std::uint64_t max_messages,
                                        protocol::Timestamp since) const;
 
     std::uint64_t size() const noexcept { return size_; }

@@ -35,13 +35,13 @@ void Client::create_topic(const std::string& topic)
     send_request(protocol::CreateTopicRequest{topic});
 }
 
-std::uint64_t Client::produce(const std::string& topic, const protocol::Message& message)
+protocol::Offset Client::produce(const std::string& topic, const protocol::Message& message)
 {
     const auto response = send_request(protocol::ProduceRequest{topic, message});
-    return protocol::get_uint(response, "offset");
+    return protocol::Offset{protocol::get_uint(response, "offset")};
 }
 
-FetchResult Client::fetch(const std::string& topic, std::uint64_t offset,
+FetchResult Client::fetch(const std::string& topic, protocol::Offset offset,
                           std::uint64_t max_messages, protocol::Timestamp since)
 {
     const auto response = send_request(protocol::FetchRequest{topic, offset, max_messages, since});

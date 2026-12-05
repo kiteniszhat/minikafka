@@ -89,8 +89,8 @@ protocol::Json Server::dispatch(const protocol::CreateTopicRequest& request)
 
 protocol::Json Server::dispatch(const protocol::ProduceRequest& request)
 {
-    const std::uint64_t offset = topics_.get(request.topic).append(request.message);
-    return protocol::make_ok_response({{"offset", offset}});
+    const protocol::Offset offset = topics_.get(request.topic).append(request.message);
+    return protocol::make_ok_response({{"offset", offset.value}});
 }
 
 protocol::Json Server::dispatch(const protocol::FetchRequest& request)

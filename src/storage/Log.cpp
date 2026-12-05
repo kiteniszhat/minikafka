@@ -19,14 +19,14 @@ std::uint64_t count_lines(const std::filesystem::path& path)
 }
 
 protocol::Record parse_record(const std::string& line, const std::filesystem::path& path,
-                              std::uint64_t offset)
+                              protocol::Offset offset)
 {
     try {
         protocol::Json json = protocol::parse(line);
-        json["offset"] = offset;  // the offset is the line number, it is not stored
+        json["offset"] = offset.value;  // the offset is the line number, it is not stored
         return json.get<protocol::Record>();
     } catch (const std::exception& e) {
-        throw std::runtime_error("corrupted message at offset " + std::to_string(offset) +
+        throw std::runtime_error("corrupted message at offset " + std::to_string(offset.value) +
                                  " in " + path.string() + ": " + e.what());
     }
 }
@@ -43,20 +43,20 @@ Log::Log(std::filesystem::path path)
     }
 }
 
-std::uint64_t Log::append(const protocol::Message& message)
+protocol::Offset Log::append(const protocol::Message& message)
 {
     const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
-    protocol::Json json = protocol::Record{size_, now, message};
+    protocol::Json json = protocol::Record{protocol::Offset{size_}, now, message};
     json.erase("offset");  // the offset is the line number, it is not stored
     out_ << protocol::serialize(json) << '\n';
     out_.flush();  // make the message visible to readers and persistent
     if (!out_) {
         throw std::runtime_error("cannot write to log file " + path_.string());
     }
-    return size_++;
+    return protocol::Offset{size_++};
 }
 
-std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_messages,
+std::vector<protocol::Record> Log::read(protocol::Offset from, std::uint64_t max_messages,
                                         protocol::Timestamp since) const
 {
     std::vector<protocol::Record> records;
@@ -66,7 +66,8 @@ std::vector<protocol::Record> Log::read(std::uint64_t from, std::uint64_t max_me
     }
 
     std::string line;
-    for (std::uint64_t offset = 0; offset < size_ && records.size() < max_messages; ++offset) {
+    const protocol::Offset end{size_};
+    for (protocol::Offset offset; offset < end && records.size() < max_messages; ++offset.value) {
         if (!std::getline(in, line)) {
             throw std::runtime_error("log file " + path_.string() + " is shorter than expected");
         }

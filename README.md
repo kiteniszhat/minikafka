@@ -142,7 +142,7 @@ Exit codes: `0` success, `1` runtime error (broker unreachable, topic does not e
 
 | Module | Files | Responsibility |
 |---|---|---|
-| protocol | `src/protocol/Messages.{h,cpp}` | `Message` / `Record` types, one struct per request type (`Request` = `std::variant` of them), building responses, JSON conversion, reading and writing one JSON line on a socket |
+| protocol | `src/protocol/Messages.{h,cpp}` | `Offset` (with `<=>`) / `Message` / `Record` types, one struct per request type (`Request` = `std::variant` of them), building responses, JSON conversion, reading and writing one JSON line on a socket |
 | storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max, since)` returns records |
 | broker | `src/broker/TopicManager.{h,cpp}` | owns all `Log`s, maps topic names to files, validates names, loads existing topics on start |
 | broker | `src/broker/Server.{h,cpp}`, `main.cpp` | synchronous TCP server; `std::visit` calls the `dispatch()` overload for each request type |
@@ -208,6 +208,5 @@ Because the protocol is plain text, it can be tried by hand, e.g. with `nc local
 These features will be added in later versions:
 
 - **Tests** written with GoogleTest.
-- **`Offset` type** with the three-way comparison operator `<=>`, instead of a plain `std::uint64_t`.
 - **Concurrent connections**: each client connection is handled in its own `std::jthread`, so the broker can serve more than one client at a time.
 

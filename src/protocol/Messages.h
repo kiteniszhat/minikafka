@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 
 #include <chrono>
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -21,13 +22,18 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+struct Offset {
+    std::uint64_t value = 0;
+    auto operator<=>(const Offset&) const = default;
+};
+
 struct Message {
     std::optional<std::string> key;
     std::string value;
 };
 
 struct Record {
-    std::uint64_t offset = 0;
+    Offset offset{};
     Timestamp timestamp{};
     Message message;
 };
@@ -43,7 +49,7 @@ struct ProduceRequest {
 
 struct FetchRequest {
     std::string topic;
-    std::uint64_t offset = 0;
+    Offset offset{};
     std::uint64_t max = 0;
     Timestamp since{};
 };

@@ -28,9 +28,9 @@ public:
     Client(const std::string& host, std::uint16_t port);
 
     void create_topic(const std::string& topic);
-    std::uint64_t produce(const std::string& topic, const protocol::Message& message);
-    FetchResult fetch(const std::string& topic, std::uint64_t offset, std::uint64_t max_messages,
-                      protocol::Timestamp since);
+    protocol::Offset produce(const std::string& topic, const protocol::Message& message);
+    FetchResult fetch(const std::string& topic, protocol::Offset offset,
+                      std::uint64_t max_messages, protocol::Timestamp since);
     std::vector<std::string> list_topics();
 
 private:

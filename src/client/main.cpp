@@ -184,7 +184,7 @@ void run_produce(minikafka::client::Client& client, const ClientOptions& options
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }
-        last_offset = client.produce(options.topic, {options.key, line});
+        last_offset = client.produce(options.topic, {options.key, line}).value;
         ++count;
     }
     std::cout << "produced " << count << " message(s) to topic '" << options.topic << "'";
@@ -197,14 +197,14 @@ void run_produce(minikafka::client::Client& client, const ClientOptions& options
 void print_record(const minikafka::protocol::Record& record)
 {
     const std::chrono::zoned_time time{std::chrono::current_zone(), record.timestamp};
-    std::cout << "offset=" << record.offset << std::format(" time={:%Y-%m-%dT%H:%M:%S}", time)
+    std::cout << "offset=" << record.offset.value << std::format(" time={:%Y-%m-%dT%H:%M:%S}", time)
               << " key=" << record.message.key.value_or("null")
               << " value=" << record.message.value << '\n';
 }
 
 void run_consume(minikafka::client::Client& client, const ClientOptions& options)
 {
-    std::uint64_t offset = options.from;
+    minikafka::protocol::Offset offset{options.from};
     std::uint64_t remaining = options.max.value_or(std::numeric_limits<std::uint64_t>::max());
     std::uint64_t printed = 0;
     std::uint64_t end_offset = 0;
@@ -215,7 +215,7 @@ void run_consume(minikafka::client::Client& client, const ClientOptions& options
         if (result.records.empty()) {
             break;
         }
-        offset = result.records.back().offset + 1;
+        offset.value = result.records.back().offset.value + 1;
         remaining -= result.records.size();
         printed += result.records.size();
     }
