@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iterator>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -41,13 +42,19 @@ Log::Log(std::filesystem::path path)
     if (!out_) {
         throw std::runtime_error("cannot open log file " + path_.string());
     }
+    // On Windows (MinGW/winpthreads) a shared_mutex is created on its first use, and when
+    // several threads do that at once, some of them pass lock() without holding the lock.
+    // Use it once here, while no other thread can see this Log yet. Harmless elsewhere.
+    mutex_.lock();
+    mutex_.unlock();
 }
 
 protocol::Offset Log::append(const protocol::Message& message)
 {
+    const std::unique_lock lock(mutex_);  // writer: waits until no one else reads or writes
     const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
     protocol::Json json = protocol::Record{protocol::Offset{size_}, now, message};
-    json.erase("offset");  // the offset is the line number, it is not stored
+    json.erase("offset");
     out_ << protocol::serialize(json) << '\n';
     out_.flush();  // make the message visible to readers and persistent
     if (!out_) {
@@ -59,6 +66,7 @@ protocol::Offset Log::append(const protocol::Message& message)
 std::vector<protocol::Record> Log::read(protocol::Offset from, std::uint64_t max_messages,
                                         protocol::Timestamp since) const
 {
+    const std::shared_lock lock(mutex_);  // reader: other readers may run at the same time
     std::vector<protocol::Record> records;
     std::ifstream in(path_, std::ios::binary);
     if (!in) {

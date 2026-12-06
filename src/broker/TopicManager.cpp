@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <mutex>
 #include <stdexcept>
 #include <utility>
 
@@ -23,6 +24,8 @@ TopicManager::TopicManager(std::filesystem::path data_dir) : data_dir_(std::move
 {
     std::filesystem::create_directories(data_dir_);
     load_existing_topics();
+    mutex_.lock();  // create the shared_mutex now, in one thread: see the comment in Log::Log
+    mutex_.unlock();
 }
 
 bool TopicManager::create_topic(const std::string& name)
@@ -31,6 +34,7 @@ bool TopicManager::create_topic(const std::string& name)
         throw std::invalid_argument("invalid topic name '" + name +
                                     "' (use 1-100 characters: letters, digits, '.', '_', '-')");
     }
+    const std::unique_lock lock(mutex_);
     if (logs_.contains(name)) {
         return false;
     }
@@ -40,6 +44,7 @@ bool TopicManager::create_topic(const std::string& name)
 
 storage::Log& TopicManager::get(const std::string& name)
 {
+    const std::shared_lock lock(mutex_);
     const auto it = logs_.find(name);
     if (it == logs_.end()) {
         throw std::runtime_error("topic '" + name + "' does not exist");
@@ -49,6 +54,7 @@ storage::Log& TopicManager::get(const std::string& name)
 
 const storage::Log& TopicManager::get(const std::string& name) const
 {
+    const std::shared_lock lock(mutex_);
     const auto it = logs_.find(name);
     if (it == logs_.end()) {
         throw std::runtime_error("topic '" + name + "' does not exist");
@@ -58,6 +64,7 @@ const storage::Log& TopicManager::get(const std::string& name) const
 
 std::vector<std::string> TopicManager::list_topics() const
 {
+    const std::shared_lock lock(mutex_);
     std::vector<std::string> names;
     names.reserve(logs_.size());
     for (const auto& [name, log] : logs_) {

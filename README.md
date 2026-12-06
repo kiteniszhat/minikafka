@@ -143,12 +143,17 @@ Exit codes: `0` success, `1` runtime error (broker unreachable, topic does not e
 | Module | Files | Responsibility |
 |---|---|---|
 | protocol | `src/protocol/Messages.{h,cpp}` | `Offset` (with `<=>`) / `Message` / `Record` types, one struct per request type (`Request` = `std::variant` of them), building responses, JSON conversion, reading and writing one JSON line on a socket |
-| storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max, since)` returns records |
-| broker | `src/broker/TopicManager.{h,cpp}` | owns all `Log`s, maps topic names to files, validates names, loads existing topics on start |
+| storage | `src/storage/Log.{h,cpp}` | append-only log of one topic: `append()` returns the new offset, `read(from, max, since)` returns records; thread-safe (own `std::shared_mutex`) |
+| broker | `src/broker/TopicManager.{h,cpp}` | owns all `Log`s, maps topic names to files, validates names, loads existing topics on start; thread-safe (own `std::shared_mutex`) |
 | broker | `src/broker/Server.{h,cpp}`, `main.cpp` | synchronous TCP server, one `std::jthread` per connection; `std::visit` calls the `dispatch()` overload for each request type |
 | client | `src/client/Client.{h,cpp}`, `main.cpp` | connection to the broker and the command line interface |
 
-The broker serves **many clients at once**: every accepted connection is handled in its own `std::jthread`. Requests are still processed one at a time, because a single mutex guards the topics while a request runs, so a log file is never written by two threads together. Waiting for the network (or for an interactive `produce` waiting for input) happens outside the lock, so it does not block other clients.
+The broker serves **many clients at once**: every accepted connection is handled in its own `std::jthread`. Shared data is guarded by reader-writer locks (`std::shared_mutex`) at two levels:
+
+- `TopicManager` has one lock for the map of topics. Looking a topic up or listing topics takes it shared (many threads at once); `create_topic` takes it exclusively. It is held only for the lookup itself.
+- Every `Log` (topic) has its own lock. `read()` takes it shared, `append()` exclusively, so a log file is never written by two threads together and never read while a message is half written.
+
+So requests on **different topics run in parallel**, fetches of the **same topic** run together, and a produce waits only for requests on its own topic. No thread ever holds both locks at once, so they cannot deadlock. Waiting for the network (or for an interactive `produce` waiting for input) happens outside any lock, so it does not block other clients.
 
 ### File format
 

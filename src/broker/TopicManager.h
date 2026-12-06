@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <map>
+#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,7 @@ private:
 
     std::filesystem::path data_dir_;
     std::map<std::string, storage::Log> logs_;
+    mutable std::shared_mutex mutex_;  // guards logs_ The Log locks itself. lookups and listing run together, create_topic() runs alone.
 };
 
 }

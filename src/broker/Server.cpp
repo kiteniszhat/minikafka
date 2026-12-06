@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <iostream>
-#include <mutex>
 #include <stdexcept>
 #include <syncstream>
 #include <utility>
@@ -81,7 +80,6 @@ protocol::Json Server::handle_line(const std::string& line)
 {
     try {
         const protocol::Request request = protocol::parse_request(protocol::parse(line));
-        const std::scoped_lock lock(mutex_);
         return std::visit([this](const auto& r) { return dispatch(r); }, request);
     } catch (const std::exception& e) {
         return protocol::make_error_response(e.what());

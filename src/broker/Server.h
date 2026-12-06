@@ -10,7 +10,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <list>
-#include <mutex>
 #include <string>
 #include <thread>
 
@@ -35,7 +34,7 @@ private:
     protocol::Json dispatch(const protocol::FetchRequest& request);
     protocol::Json dispatch(const protocol::ListTopicsRequest& request);
 
-    TopicManager topics_;
+    TopicManager topics_;  // thread-safe itself: client threads use it without a lock here
     boost::asio::io_context io_context_;
     boost::asio::ip::tcp::acceptor acceptor_;
 
@@ -44,7 +43,6 @@ private:
         std::jthread thread;
     };
 
-    std::mutex mutex_;           // one request at a time touches the topics
     std::list<Client> clients_;  // last: joined before the rest is destroyed; list: never moves
 };
 
