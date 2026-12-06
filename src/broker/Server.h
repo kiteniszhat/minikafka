@@ -20,6 +20,7 @@ public:
     Server(std::uint16_t port, std::filesystem::path data_dir);
 
     void run();
+    void stop();  // makes run() return; may be called from another thread
 
     std::uint16_t port() const;
     const TopicManager& topics() const noexcept { return topics_; }
@@ -37,6 +38,8 @@ private:
     TopicManager topics_;  // thread-safe itself: client threads use it without a lock here
     boost::asio::io_context io_context_;
     boost::asio::ip::tcp::acceptor acceptor_;
+    std::uint16_t port_;  // copied, so stop() never touches acceptor_ while run() waits on it
+    std::atomic<bool> stopping_ = false;
 
     struct Client {
         std::atomic<bool> done = false;  // set by the client's thread as its last step

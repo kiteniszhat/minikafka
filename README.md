@@ -16,7 +16,7 @@ What it does:
 - C++20 compiler whose standard library has `std::format` and `<chrono>` time zones (GCC 14+)
 - CMake 3.20 or newer
 - Boost 1.74 or newer (Asio, program_options)
-- nlohmann/json 3.11.3 is downloaded automatically by CMake
+- nlohmann/json 3.11.3 and GoogleTest 1.17.0 are downloaded automatically by CMake
 
 Ubuntu / Debian:
 
@@ -207,10 +207,19 @@ Because the protocol is plain text, it can be tried by hand, e.g. with `nc local
 | [Boost.Asio](https://www.boost.org/doc/libs/release/doc/html/boost_asio.html) | TCP sockets in the broker and the client | portable, well known networking library; the synchronous API keeps the code short and easy to follow |
 | [Boost.program_options](https://www.boost.org/doc/libs/release/doc/html/program_options.html) | command line parsing and `--help` | handles options, default values, positional arguments, type conversion and error messages, and generates the option list for `--help` |
 | [nlohmann/json](https://github.com/nlohmann/json) | protocol messages and the topic file format | easy to read API (`json["key"]`, `get<T>()`), header-only, can convert custom structs (`Message`, `Record`) to and from JSON |
+| [GoogleTest](https://github.com/google/googletest) | unit tests | the most widely used C++ testing library: test fixtures, readable `EXPECT_EQ` failure messages, works with `ctest` |
 
-## Planned
+## Tests
 
-These features will be added in later versions:
+Unit tests of the topic log (`tests/LogTest.cpp`, GoogleTest): `append()` returns consecutive offsets, `read()` returns the right messages from a given offset, and messages survive reopening the log file (a broker restart).
 
-- **Tests** written with GoogleTest.
+A concurrency test (`tests/BrokerTest.cpp`) starts a real broker inside the test program and lets 8 clients, each in its own thread, produce to the same topic at the same moment: every message must get its own offset and be stored exactly once, at that offset.
+
+The normal build also builds the tests; run them with:
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+or run `build/minikafka-tests` directly to see every test.
 

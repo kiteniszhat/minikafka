@@ -53,3 +53,21 @@ add_executable(minikafka-client
     src/client/Client.cpp)
 target_link_libraries(minikafka-client PRIVATE minikafka_protocol Boost::program_options)
 minikafka_enable_warnings(minikafka-client)
+
+
+# Tests (GoogleTest). Run them with: ctest --test-dir build --output-on-failure
+FetchContent_Declare(googletest
+    URL https://github.com/google/googletest/releases/download/v1.17.0/googletest-1.17.0.tar.gz
+    URL_HASH SHA256=65fab701d9829d38cb77c14acdc431d2108bfdbf8979e40eb8ae567edf10b27c)
+FetchContent_MakeAvailable(googletest)
+
+enable_testing()
+add_executable(minikafka-tests
+    tests/LogTest.cpp
+    tests/BrokerTest.cpp
+    src/broker/Server.cpp
+    src/broker/TopicManager.cpp
+    src/client/Client.cpp)
+target_link_libraries(minikafka-tests PRIVATE minikafka_storage GTest::gtest_main)
+minikafka_enable_warnings(minikafka-tests)
+add_test(NAME minikafka-tests COMMAND minikafka-tests)
